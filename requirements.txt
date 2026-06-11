@@ -1,0 +1,12 @@
+numpy>=1.24
+opencv-python>=4.8
+pyserial>=3.5
+pytest>=7.0
+
+# Pi-only motor control (install on Raspberry Pi via apt when possible):
+#   sudo apt install pigpio python3-pigpio
+
+# On Raspberry Pi, prefer system packages where possible:
+#   sudo apt install python3-opencv python3-numpy
+# Pi Camera (install on Pi only):
+#   picamera2  # via apt on Bookworm: python3-picamera2

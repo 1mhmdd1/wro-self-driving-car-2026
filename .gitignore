@@ -1,0 +1,29 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.env
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Build / CAD exports (keep source in repo; ignore huge meshes if needed)
+*.step.bak
+
+# Secrets
+.env.local
+credentials.json
+
+# Logs and recordings (optional local test videos)
+logs/
+recordings/*.mp4
+!recordings/.gitkeep
+
+# Competition day local config overrides
+config.local.py
