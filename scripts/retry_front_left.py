@@ -1,0 +1,74 @@
+"""Kill leftover GPIO holders, then test front_left 20s."""
+from __future__ import annotations
+
+import sys
+import time
+from pathlib import Path
+
+import paramiko
+
+HOST = "10.254.206.235"
+USER = "pi"
+KEY = r"C:\Users\user\.ssh\id_ed25519"
+PASSWORD = "pi123"
+ROOT = Path(__file__).resolve().parents[1]
+REMOTE = "/home/pi/wro"
+FILES = [
+    ("src/robot/pins.py", "robot/pins.py"),
+    ("src/robot/ultrasonic.py", "robot/ultrasonic.py"),
+    ("src/test_us_each.py", "test_us_each.py"),
+]
+
+
+def main() -> None:
+    client = paramiko.SSHClient()
+    client.set_missing_host_key_policy(paramiko.AutoAddPolicy())
+    try:
+        client.connect(HOST, username=USER, key_filename=KEY, timeout=15)
+    except Exception:
+        client.connect(HOST, username=USER, password=PASSWORD, timeout=15)
+
+    _stdin, stdout, stderr = client.exec_command(
+        "pkill -9 -f test_us_each; "
+        "pkill -9 -f sensor_log; "
+        "pkill -9 -f 'python3 -m run'; "
+        "sleep 2; "
+        "echo CLEARED"
+    )
+    print(stdout.read().decode(errors="ignore"), flush=True)
+    err = stderr.read().decode(errors="ignore")
+    if err:
+        print(err, flush=True)
+
+    sftp = client.open_sftp()
+    try:
+        for local, remote in FILES:
+            sftp.put(str(ROOT / local), f"{REMOTE}/{remote}")
+            print(f"  put {remote}", flush=True)
+    finally:
+        sftp.close()
+
+    cmd = (
+        f"cd {REMOTE} && PYTHONUNBUFFERED=1 PYTHONIOENCODING=utf-8 "
+        "python3 test_us_each.py --seconds 20 --only front_left"
+    )
+    print(f"\n$ {cmd}\n", flush=True)
+    _stdin, stdout, stderr = client.exec_command(cmd, get_pty=True)
+    deadline = time.monotonic() + 50
+    while time.monotonic() < deadline and not stdout.channel.exit_status_ready():
+        if stdout.channel.recv_ready():
+            sys.stdout.write(stdout.channel.recv(4096).decode(errors="ignore"))
+            sys.stdout.flush()
+        time.sleep(0.05)
+    while stdout.channel.recv_ready():
+        sys.stdout.write(stdout.channel.recv(4096).decode(errors="ignore"))
+    err = stderr.read().decode(errors="ignore")
+    if err:
+        sys.stderr.write(err)
+    rc = stdout.channel.recv_exit_status()
+    client.close()
+    raise SystemExit(rc)
+
+
+if __name__ == "__main__":
+    main()

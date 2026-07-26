@@ -1,40 +1,53 @@
-# Team Roles (3 Students + Coach)
+# Team Zero One — Roles
 
-## Student 1 — Mechanical Lead
+**Team:** Zero One  
+**Category:** Future Engineers 2026  
+**Students:** Mohamad Ibrahim · Rim Wehbe · Rayan Hamze
 
-- CAD chassis, 3D printing, steering linkage
-- Weight/dimension checks vs WRO limits
-- Assembly, spares kit, competition repairs
-- Engineering journal: **Mobility & Mechanical Design**
+---
 
-## Student 2 — Software / Vision Lead
+## Mohamad Ibrahim — Project Lead (Mechanical · Software · Integration)
 
-- Lane detection, sign detection, parking logic
-- PID tuning, state machine
-- GitHub structure, commits, README technical sections
-- Engineering journal: **Software & Obstacle Strategy**
+Primary builder from day one across the full stack:
 
-## Student 3 — Integration & Power Lead
+- Chassis CAD / 3D print, Ackermann linkage, camera mast, axle coupler
+- Pi-only drive (TB6612 + MG996), sensor layout, power tree
+- Open & Obstacle missions (V1 / V2), vision, ultrasonics, TCS lap counting
+- GitHub structure, README / docs, competition entry (`main.py`)
+- Tuning, deploy/test loops, day-of repairs
 
-- Wiring, motor driver, Arduino firmware
-- Power distribution, buck converter, safety
-- Serial protocol, bench tests, practice field setup
-- Engineering journal: **Power & Sensor Architecture** + **Systems Thinking**
+Engineering journal focus: mobility, software & obstacle strategy, systems decisions.
+
+---
+
+## Rim Wehbe — Wiring & Electrical Support
+
+- Vehicle wiring harness with the lead (motors, servo, ultrasonics, TCS, power)
+- Connector routing, continuity checks, bench bring-up assist
+- Practice-field help and assembly support
+
+Engineering journal focus: power & sensor wiring notes.
+
+---
+
+## Rayan Hamze — Testing & Field Support
+
+- Practice-track setup and timed run assistance
+- Helping with photos / video capture for documentation
+- Spares checklist and competition-day logistics support
+
+Engineering journal focus: test notes and competition checklist.
+
+---
 
 ## Coach
 
 - Register team, logistics (Tripoli), ethics form
-- Schedule meetings; **must not** write code or build robot
-- Video recording for YouTube submissions
+- Schedule meetings; **must not** write code or build the robot
+- Support for YouTube recording / submissions
 - Keep timeline on track (`docs/TIMELINE.md`)
 
-## Weekly Rhythm (suggested)
-
-| Day | Activity |
-|-----|----------|
-| 2×/week | 2-hour build/code session (all) |
-| Weekend | 3-hour integrated test on practice track |
-| Weekly | 15-min doc update + GitHub commit |
+---
 
 ## WRO Ethics Reminder
 

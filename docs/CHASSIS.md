@@ -12,19 +12,19 @@
 ## Recommended Layout (Top View)
 
 ```
-        [Camera]
+        [Camera mast]
            |
-    +------+------+  ← front (steered wheels)
-    |             |
-    |  Pi   Arduino|
+    +------+------+  ← front (Ackermann steered)
+    |   ultrasonics   |
+    |  Pi  TB6612     |
     |  [====battery====] |
     |             |
-    +------+------+  ← rear (driven wheels, both motors → this axle)
+    +------+------+  ← rear (single driven axle)
 ```
 
 - Keep **center of mass low** and centered for stable parking.
-- Camera: forward, 15–25 cm height, slight downward pitch (~10–15°).
-- Leave front clearance for steering sweep.
+- Camera: mast ~110 mm height, slight downward pitch (~10–12°).
+- Leave front clearance for steering sweep. No Arduino on the competition layout.
 
 ---
 
@@ -37,9 +37,9 @@ WRO requires real steering, not skid-steer.
 3. Limit servo travel in software (e.g. ±25°) to avoid binding.
 4. Calibrate: `steering_pwm` ↔ actual turn radius on your mat.
 
-Rear axle: **both motors mechanically coupled** — dual shafts into one gearbox, or single motor + differential removed, or belt linking two motor outputs to one axle.
+Rear axle: **one motor → one axle** (coupler / bracket in `cad/`). Two motors on the same axle are allowed only if mechanically locked together — we use a single motor.
 
-**Illegal:** left motor speed ≠ right motor speed for normal turning (that's differential).
+**Illegal:** skid-steer / independent left-right wheel speeds for turning.
 
 ---
 
@@ -52,7 +52,7 @@ Parametric CAD: `cad/*.scad` → export STL to `cad/stl/`.
 
 - [ ] Base plate with motor mounts
 - [ ] Steering knuckles / servo horn extension
-- [ ] Pi + Arduino stack with ventilation slots
+- [ ] Pi mount with ventilation / standoffs
 - [ ] Battery tray with strap slot
 - [ ] External mount for power switch + start button (judges must access)
 - [ ] Optional: quick-release camera bracket for transport

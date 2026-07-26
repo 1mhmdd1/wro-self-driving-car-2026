@@ -2,64 +2,98 @@
 
 Update this with a photo or Fritzing export before submission.
 
-## Power
+## Power (breadboard bring-up — current)
+
+Battery: **3S LiPo 11.1V** (≈12.6V full). Buck adjusted to **5.0V OUT**.
 
 ```
-2S LiPo (+) ----[POWER SWITCH]----+---- Motor driver VM
-                                  |
-                                  +---- Buck IN+  ---- Buck OUT 5V ---- Pi USB-C or GPIO 5V
-2S LiPo (-) ----------------------+---- Common GND (star at driver)
+LiPo (+) --[T-plug]--[ROCKER SWITCH]--+-- TB6612 VM          (motor 12V rail)
+                                      |
+                                      +-- Buck IN+
+LiPo (-) -----------------------------+-- Buck IN−
+                                      +-- TB6612 GND
+                                      +-- Pi GND
+                                      +-- Servo Brown (GND)
+                                      = COMMON GND (star)
+
+Buck OUT+ (5V) --> TB6612 VCC
+               --> Pi 5V (or Pi powered separately; still tie GND)
+               --> Servo Red
+
+Buck OUT− --------> common GND
 ```
 
-## Pi-only — GPIO ↔ Driver ↔ Motors (no Arduino)
+Do **not** put 11.1V on Pi, servo, or TB6612 VCC/logic pins.
 
-Use **pigpio** (or RPi.GPIO hardware PWM pins) for stable timing. TB6612 logic pins are 3.3 V compatible.
+## Pi-only pin map (current breadboard — no Arduino)
 
-```
-Pi GPIO (pigpio)     →  TB6612
-  e.g. GPIO 12,13    →  AIN1, AIN2  →  Motor A (rear axle)
-  e.g. GPIO 5,6      →  BIN1, BIN2  →  Motor B (same axle)
-  e.g. GPIO 18       →  Servo signal (hardware PWM)
-Pi GPIO 17           →  START button (input, pull-up)
-Pi CSI / USB         →  Camera
-Pi GND               →  Driver GND, servo GND (star ground)
-```
+Verified working Jul 2026: motor forward/reverse + MG996 steer from Pi.
 
-Motor VM still fed from battery (7.4 V), not from Pi 5 V pin.
+### Raspberry Pi 3B+ ↔ TB6612 (channel A)
+
+| Signal | Pi BCM GPIO | Pi physical pin | TB6612 |
+|--------|-------------|-----------------|--------|
+| PWMA | **12** | 32 | PWMA |
+| AIN1 | **5** | 29 | AIN1 |
+| AIN2 | **6** | 31 | AIN2 |
+| STBY | **13** | 33 | STBY |
+| GND | GND | 6 / 9 / 14 / 20 / 25 / 30 / 34 / 39 | GND |
+| Logic 5V | (from buck OUT+) | — | VCC |
+| Motor power | (from switch 12V) | — | VM |
+
+### Motor (25GA-370)
+
+| Motor wire | Goes to |
+|------------|---------|
+| Red | TB6612 **AO1** |
+| White | TB6612 **AO2** |
+| Blue / Black / Yellow / Green | Encoder — **not wired yet** (tape aside) |
+
+### Steering servo (MG996)
+
+| Servo wire | Goes to |
+|------------|---------|
+| Brown | Common **GND** |
+| Red | Buck **5V OUT** |
+| Orange/Yellow (signal) | Pi **GPIO 18** (physical pin **12**) |
+
+### Sensors (current — Jul 2026)
+
+| Signal | Pi BCM GPIO | Notes |
+|--------|-------------|-------|
+| START button | **17** | Active-low, internal pull-up |
+| Encoder A / B | **16** / **20** | 25GA-370 |
+| US front C TRIG/ECHO | **23** / **24** | Front center |
+| US front L TRIG/ECHO | **19** / **26** | ~10° out |
+| US front R TRIG/ECHO | **15** / **8** | ~10° out (TRIG was moved off GPIO4) |
+| US back TRIG/ECHO | **11** / **14** | Reverse safety |
+| TCS3200 S2 / S3 / OUT | **21** / **27** / **25** | Floor orange/blue; S0=5V S1=GND |
+| Camera | CSI | Picamera2 |
+
+**Removed from car:** side L/R ultrasonics, MPU-6050, all VL53L0X ToFs.
+
+Open Challenge: `python3 -m run_open` (deploy via `scripts/deploy_open_run.py`).  
+Obstacle: `python3 -m run_obstacle` (deploy via `scripts/deploy_obstacle_run.py`).
+
+### Drive logic (software)
+
+| Action | AIN1 | AIN2 | PWMA | STBY |
+|--------|------|------|------|------|
+| Forward | 1 | 0 | PWM 0–1 | 1 |
+| Reverse | 0 | 1 | PWM 0–1 | 1 |
+| Stop | 0 | 0 | 0 | 1 or 0 |
+
+This motor often needs **≳50% PWM** to start under load; lab scripts used **100%** for reliable motion.
 
 ---
 
-## Arduino ↔ Driver ↔ Motors (if using Option B)
+## Legacy (not on competition vehicle)
 
-```
-Arduino D5,D6  →  TB6612 AIN1, AIN2  →  Motor A (left rear on axle)
-Arduino D9,D10 →  TB6612 BIN1, BIN2  →  Motor B (right rear on axle)
-Arduino D3     →  Servo signal
-Arduino GND    →  Driver GND, Pi GND (tie at one point)
-```
+Early prototypes explored Arduino USB serial drive and side ToF / IMU. **Current competition hardware is Pi-only** (section above). Do not wire Arduino for scored rounds.
 
-## Pi ↔ Arduino
+## Start button
 
-```
-Pi USB  →  Arduino Nano USB (serial @ 115200)
-Pi CSI  →  Camera module
-GPIO    →  START button (input, pull-up) — optional if button on Arduino instead
-```
+- Momentary button → Pi **BCM 17** (active-low, internal pull-up)
+- Software: 1 press = Open, 2 presses = Obstacle (`robot/start_select.py` / `main.py`)
 
-**Note:** Only **wired** comms between subsystems during competition.
-
-## Optional ranging (Phase 2+)
-
-```
-Pi GPIO 2 (SDA), 3 (SCL)  →  VL53L0X left (0x29) + right (0x30, ADDR lifted)
-Pi USB                    →  2D LiDAR only if used (separate from Arduino port)
-```
-
-Power ToF sensors from Pi 3.3 V or a regulated 3.3 V rail. Keep LiDAR motor/USB load in mind for battery budget.
-
-## Start Button Options
-
-- **Option A:** Button on GPIO to Pi (software waits before `RUN`)
-- **Option B:** Button on Arduino pin (sends `GO` over serial to Pi) — ensure Pi still controls mission
-
-WRO allows one start button total on the vehicle.
+WRO allows one start button total on the vehicle. Wi-Fi/Bluetooth: see `other/competition-rf.md`.

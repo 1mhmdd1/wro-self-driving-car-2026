@@ -1,28 +1,68 @@
-# Hardware Bill of Materials (Starting from Scratch)
+# Hardware — Bill of Materials & Architecture
 
-Budget target: **~$160–250 USD** with **Raspberry Pi 3B+ + Arduino Nano** (team choice).
+**Architecture:** Raspberry Pi 3B+ only (no Arduino / secondary MCU for drive).  
+**Constraints:** vehicle ≤ **300 × 200 × 300 mm**, mass ≤ **1.5 kg**.  
+**Mobility:** Ackermann front steering · single rear driven axle (RWD).
 
-All items must fit **300×200×300 mm** and **≤1.5 kg** total.
+Authoritative pin map: `src/robot/pins.py`  
+Wiring diagrams: [wiring/diagrams.md](../wiring/diagrams.md), [schemes/](../schemes/)
 
 ---
 
-## Team architecture (Pi 3B+ + Arduino)
+## System block diagram
 
 ```
-[Raspberry Pi 3B+]  --USB serial-->  [Arduino Nano]  --PWM-->  TB6612 driver
-        |                                   |
-    Pi Camera                           Servo (steer)
-                                   2× DC motors (ONE axle)
+[3S LiPo] --[rocker switch]--+-- TB6612 VM (motor rail)
+                             +-- Buck IN → 5 V OUT → Pi / TB6612 VCC / servo
+                             +-- common GND (star)
+
+[Raspberry Pi 3B+]
+    ├── CSI Camera Module 2          → pillars + parking (OpenCV)
+    ├── GPIO → TB6612 (PWM/AIN/STBY) → geared DC motor → rear axle
+    ├── GPIO → MG996 servo           → Ackermann steering
+    ├── GPIO → 4× HC-SR04            → front / FL / FR / back
+    ├── GPIO → TCS3200               → orange/blue section lines
+    ├── GPIO → encoder A/B           → distance / stall
+    └── GPIO → START button          → challenge select + start
 ```
 
-| Board | Role |
-|-------|------|
-| **Pi 3B+** | Camera, lane/sign detection, mission logic |
-| **Arduino Nano** | Motor PWM + steering servo (real-time drive) |
+**Not used on the competition vehicle:** Arduino, side L/R ultrasonics, MPU-6050, VL53 ToF array (evaluated earlier; removed to save weight and wiring).
 
-**Not allowed:** differential drive, omni wheels, wireless control during rounds.
+**Not allowed by rules:** differential-only drive, omni wheels, wireless control during scored rounds.
 
-Set `DRIVE_BACKEND = "arduino"` in `src/config.py` (default).
+---
+
+## Core electronics (BOM)
+
+| Qty | Part | Purpose | Est. cost |
+| --- | ---- | ------- | --------- |
+| 1 | Raspberry Pi 3B+ + microSD | All compute, vision, drive logic | owned / ~$35 used |
+| 1 | Raspberry Pi Camera Module 2 (CSI) | Red/green pillars, magenta parking | $15–25 |
+| 1 | TB6612FNG motor driver | Rear motor PWM | $5–8 |
+| 1 | Geared DC motor 25GA-370 class + encoder | Single rear axle drive | $8–15 |
+| 1 | MG996-class metal servo | Steering | $8–12 |
+| 4 | HC-SR04 ultrasonic | Front, FL (~10°), FR (~10°), back | $8–12 |
+| 1 | TCS3200 color sensor | Floor orange/blue section lines | $3–6 |
+| 1 | 3S LiPo (~11.1 V) + connector | Main energy | $15–30 |
+| 1 | 5 V buck converter (≥3 A) | Logic / Pi / servo rail | $5–8 |
+| 1 | Panel rocker switch | Master ON/OFF | $2 |
+| 1 | Momentary push button | START (BCM 17) | $2 |
+| — | Jumpers, solder, heat shrink, standoffs | Assembly | $10 |
+
+---
+
+## Mechanical
+
+| Qty | Part | Notes |
+| --- | ---- | ----- |
+| 4 | Wheels ~65 mm | Rubber; rear driven, front steered |
+| 1 | Rear axle + coupler / bracket | One motor → one axle (`cad/motor_to_axle_coupler.scad`, `cad/rear_axle_block.scad`) |
+| 1 | Ackermann steering linkage | Servo → tie rods → front knuckles |
+| 1 | Camera mast | Height / tilt printable (`cad/camera_mast.scad`) |
+| — | PLA/PETG chassis parts | See `docs/CHASSIS.md`, `cad/` |
+| — | M3 hardware, bushings | Keep mass under 1.5 kg |
+
+Practice pillars (optional): red RGB ~(238, 39, 55), green ~(68, 214, 44), 50×50×100 mm — `cad/practice_pillar.scad`.
 
 ---
 
@@ -30,156 +70,91 @@ Set `DRIVE_BACKEND = "arduino"` in `src/config.py` (default).
 
 | Topic | Guidance |
 |-------|----------|
-| Vision | 640×480, HSV lane/sign detection — no heavy ML |
-| RAM | 1 GB — don’t run desktop apps during tests |
-| Camera | Pi Camera v1/v2 (CSI) or USB webcam |
-| Cooling | Small heatsink or fan under load |
-| Pi OS | 64-bit Bookworm recommended |
+| Vision | Picamera2 + OpenCV; official HSV bands in `src/v2/v2_vision.py` |
+| RAM | 1 GB — avoid desktop apps during runs |
+| Camera | CSI Module 2 (IMX219); mast height/tilt tuned for FOV |
+| Cooling | Heatsink recommended under sustained OpenCV load |
+| OS | Raspberry Pi OS 64-bit Bookworm |
+| RF | Wi-Fi/Bluetooth **blocked** before scored rounds (`other/competition-rf.md`) |
 
-Arduino handles PWM so the Pi can focus on OpenCV without motor timing jitter.
-
----
-
-## Core Electronics (BOM)
-
-| Qty | Part                                              | Purpose                             | Est. cost |
-| --- | ------------------------------------------------- | ----------------------------------- | --------- |
-| 1   | **Raspberry Pi 3B+**                              | Vision + planning (SBC)             | owned / ~$35 used |
-| 1   | Pi Camera v2 or USB webcam                        | Lane & sign detection               | $10–25    |
-| 1   | **Arduino Nano** (or Uno)                         | Motor PWM + servo (SBM)             | $5–12     |
-| 1   | TB6612FNG or L298N motor driver                   | Drive motors                        | $5–8      |
-| 2   | Geared DC motors (6V–12V, same model)             | Drive **one axle** via coupling/bar | $8–15     |
-| 1   | Micro servo (metal gear, e.g. MG90S)              | Steering linkage                    | $5–10     |
-| 1   | 2S LiPo 7.4V 1000–2200mAh + XT60                  | Main power                          | $15–25    |
-| 1   | 5V buck converter (3A+)                           | Pi power from battery               | $5–8      |
-| 1   | Power switch (panel mount)                        | WRO: one ON switch                  | $2        |
-| 1   | Momentary push button                             | WRO: one START button               | $2        |
-| —   | Jumper wires, solder, heat shrink                 |                                     | $10       |
-
+Drive PWM and servo are generated on the Pi (`gpiozero`). Mission loops are sized so ultrasonic + vision remain responsive; stall detection uses the encoder.
 
 ---
 
-## Mechanical
+## Power budget (rough)
 
+| Load | Current |
+| ---- | ------- |
+| Pi 3B+ | ~0.8–1.2 A @ 5 V |
+| Camera | ~0.2 A @ 5 V |
+| Motor peak | 2–3 A @ pack voltage |
+| Servo peak | 0.5–1 A @ 5 V |
 
-| Qty | Part                              | Notes                                                  |
-| --- | --------------------------------- | ------------------------------------------------------ |
-| 4   | Wheels (~60–70 mm diameter)       | Rubber; rear driven, front steered                     |
-| 1   | Rear axle + motor mount           | Both motors drive **same axle** (belt or shared shaft) |
-| 1   | Steering linkage                  | Servo → tie rod → front wheels (Ackermann)             |
-| —   | PLA/PETG filament or 3 mm acrylic | Chassis plates                                         |
-| —   | M3 screws, standoffs, bearings    | Keep weight low                                        |
+Use thick motor leads; add 100–470 µF near the driver; never feed pack voltage into Pi 5 V or TB6612 logic VCC.
 
+---
 
-**3D printing:** chassis base, camera mast, motor mounts, optional sign-colored practice pillars (50×50×100 mm).
+## Pin map (BCM) — current vehicle
+
+| Function | GPIO |
+|----------|------|
+| TB6612 PWMA / AIN1 / AIN2 / STBY | 12 / 5 / 6 / 13 |
+| Steering servo | 18 |
+| START button | 17 |
+| Encoder A / B | 16 / 20 |
+| US front TRIG/ECHO | 23 / 24 |
+| US front-left TRIG/ECHO | 19 / 26 |
+| US front-right TRIG/ECHO | 15 / 8 |
+| US back TRIG/ECHO | 11 / 14 |
+| TCS3200 S2 / S3 / OUT | 21 / 27 / 25 |
+
+Full table with physical pin numbers: [wiring/diagrams.md](../wiring/diagrams.md).
+
+### Calibration constants (`pins.py`)
+
+| Constant | Typical | Role |
+|----------|---------|------|
+| `WHEEL_DIAMETER_MM` | 65.0 | Distance from encoder |
+| `PULSES_PER_REV` | 220.0 | Encoder scale |
+| `STEER_TRIM_DEG` | 0.0 | Straight-line bias |
+| `MAX_STEER_DEG` | 38.0 | Mechanical limit |
+| `US_OFFSET_CM` | 2.5 | Sensor mount offset |
 
 ---
 
 ## Tools
 
-- Soldering iron, multimeter
-- 3D printer access (university lab or print service)
-- Laptop for Pi development
-- Optional: small scale for weight check
+- Soldering iron, multimeter  
+- 3D printer (or print service)  
+- Laptop for deploy / practice logs  
+- Scale for mass check  
 
 ---
 
-## Practice Field (at home)
+## Practice field
 
-- Print **Future Engineers 2026 Mat** PDF from Mind Power (scale or tape key lines)
-- White poster board / MDF 3.2×3.2 m is ideal; minimum: 2×2 m lane with black tape walls
-- Make 2–4 pillars: red RGB ~(238,39,55), green ~(68,214,44), 50×50×100 mm
-- Magenta parking barriers: 200×20×100 mm (or tape outline)
-
----
-
-## Power Budget (rough)
-
-
-| Load          | Current         |
-| ------------- | --------------- |
-| Pi 3B+        | ~0.8–1.2 A @ 5V |
-| Arduino Nano  | ~0.05 A @ 5V (USB) |
-| Motors (peak) | 2–3 A @ 7.4V    |
-| Servo         | 0.5–1 A peak    |
-
-
-Use thick motor wires; separate Pi ground reference carefully; add 100–470 µF cap near driver.
+- Official-style white mat, black walls, 20 mm orange/blue section lines  
+- Prefer official CMYK colours from WRO 2026 rules (not pastel practice tape)  
+- Red / green pillars and magenta parking outline for Obstacle  
 
 ---
 
-## Purchase Priority
+## Purchase / build priority
 
-1. Pi 3B+ — microSD 32GB+, flash Pi OS 64-bit
-2. Arduino Nano + USB cable (Pi ↔ Nano)
-3. TB6612 + 2× geared motors + servo
-4. Pi Camera or webcam
-5. 2S LiPo + 5V buck + power switch + start button
-6. Wheels + 3D-print chassis
-7. Spare motor, servo, USB cable
-8. *(Later)* optional ranging — see below
-
-Flash Arduino: `firmware/arduino_motor_driver/motor_driver.ino`
-
-See `docs/CHASSIS.md` for layout constraints.
+1. Pi 3B+ + microSD + Camera Module 2  
+2. TB6612 + geared motor + MG996 + wheels / axle  
+3. 3S LiPo + 5 V buck + switch + START button  
+4. Four HC-SR04 + TCS3200  
+5. Print chassis / mast / coupler from `cad/`  
+6. Spares: servo, motor, wires, SD card  
 
 ---
 
-## Optional: LiDAR / Ranging (Phase 2+)
+## Decision log (sensors removed)
 
-**Status:** Not required for first build. Add only after camera-based lane follow works.
-
-WRO allows any sensors. LiDAR helps **wall distance and corridor centering** (Open Challenge) and **parking geometry** — but it does **not** detect red/green signs. Keep the camera as primary.
-
-### When it’s worth adding
-
-- Open Challenge runs are unstable in narrow (600 mm) sections
-- You have **≥1 week** left after basic autonomy works
-- Vehicle still under **1.5 kg** and **30×20×30 cm** with sensor mounted
-- Extra budget available
-
-### Option A — Side ToF (recommended if upgrading)
-
-Cheaper, lighter, easier to integrate than full 2D LiDAR.
-
-
-| Qty | Part                         | Purpose                  | Est. cost |
-| --- | ---------------------------- | ------------------------ | --------- |
-| 2   | VL53L0X or VL53L1X ToF (I2C) | Left/right wall distance | $6–14     |
-| —   | I2C level shifter if needed  | 3.3 V Pi ↔ sensors       | $2        |
-
-
-Mount one sensor per side, angled slightly toward walls. Fuse with camera in software (`src/sensors/ranging.py`).
-
-### Option B — 2D LiDAR (only if budget allows)
-
-
-| Qty | Part                           | Purpose                   | Est. cost |
-| --- | ------------------------------ | ------------------------- | --------- |
-| 1   | RPLidar A1 / YDLidar X4 / LD06 | 360° scan, wall following | $80–150   |
-
-
-**Tradeoffs:** heavier, taller, uses USB UART, more code (wall extraction from scan). Mount low and forward; check weight before committing.
-
-### Wiring (optional sensors → Pi only)
-
-```
-Pi I2C (GPIO 2/3)  →  VL53L0X left, VL53L0X right
-Pi USB             →  2D LiDAR (if used) — separate from Arduino serial
-```
-
-All competition comms between drive controller and Pi remain **wired**. Disable Wi-Fi/Bluetooth on Pi during rounds regardless of LiDAR type.
-
-### Software
-
-Set `ENABLE_RANGING = True` in `src/config.py` when hardware is installed. See `docs/SOFTWARE.md` → Sensor fusion.
-
-### Decision log (fill in journal)
-
-
-| Date | Decision          | Reason                                |
-| ---- | ----------------- | ------------------------------------- |
-|      | Skip LiDAR for v1 | Camera-first; budget/timeline         |
-|      | Add ToF / LiDAR   | Open Challenge wall errors; weight OK |
-
-
+| Decision | Reason |
+|----------|--------|
+| Pi-only drive (no Arduino) | Fewer boards, one codebase, USB serial removed as failure point |
+| Drop side US + IMU + ToF | Front trio + back sufficient for Open; camera owns pillars/parking |
+| Keep TCS3200 | Reliable lap counting on official orange/blue lines |
+| Camera mast iterations | Improve FOV for pillars without exceeding height envelope |

@@ -1,168 +1,76 @@
-"""WRO Future Engineers 2026 — main control loop."""
+"""WRO Future Engineers 2026 — Main Competition Entrypoint (V2 Stack + V1 Fallback).
 
+Supports physical button mode selection on boot (GPIO 17):
+  • 1 Press  = Open Challenge (V2 Open -> V1 Fallback)
+  • 2 Presses = Obstacle Challenge (V2 Obstacle -> V1 Fallback)
+
+CLI Usage:
+  python3 -m main                       # Default standalone mode (physical button selection)
+  python3 -m main --mode open --no-button # Debug open challenge
+  python3 -m main --mode obstacle --no-button # Debug obstacle challenge
+  python3 -m main --v1                  # Force V1 stack directly
+"""
 from __future__ import annotations
 
 import argparse
 import sys
-import time
 from pathlib import Path
-
-import cv2
 
 ROOT = Path(__file__).resolve().parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-import config
-from control.pid import PID
-from control.state_machine import MissionController, MissionState, RunMode
-from vision.lane_detector import detect_lane
-from vision.parking import parking_step
-from vision.sign_detector import SignSide, detect_sign
-
-if config.ENABLE_RANGING:
-  from sensors.ranging import RangingSensor, fused_lateral_error
-
-
-def make_drive_interface(mock: bool):
-  """Arduino serial or Pi GPIO — same send_drive / stop / close API."""
-  if config.DRIVE_BACKEND == "pi_gpio":
-    from comms.pi_gpio_driver import PiGpioDriver
-
-    return PiGpioDriver(
-      config.PI_GPIO_MOTOR_A,
-      config.PI_GPIO_MOTOR_B,
-      config.PI_GPIO_SERVO,
-      mock=mock,
-    )
-  from comms.serial_bridge import SerialBridge
-
-  return SerialBridge(config.SERIAL_PORT, config.SERIAL_BAUD, mock=mock)
-
-
-def wait_for_start_button(use_gpio: bool) -> None:
-  """Block until physical start button (WRO: one press after power on)."""
-  if not use_gpio or config.START_BUTTON_GPIO < 0:
-    input("Press ENTER to simulate START button...")
-    return
-  try:
-    import RPi.GPIO as GPIO
-
-    GPIO.setmode(GPIO.BCM)
-    GPIO.setup(config.START_BUTTON_GPIO, GPIO.IN, pull_up_down=GPIO.PUD_UP)
-    print("Waiting for START button...")
-    while GPIO.input(config.START_BUTTON_GPIO) == GPIO.HIGH:
-      time.sleep(0.05)
-    time.sleep(0.3)  # debounce
-  except ImportError:
-    input("RPi.GPIO not available — press ENTER to start...")
-
 
 def main() -> None:
-  parser = argparse.ArgumentParser()
-  parser.add_argument("--mode", choices=["open", "obstacle"], default="open")
-  parser.add_argument("--mock-serial", action="store_true")
-  parser.add_argument("--camera", type=int, default=config.CAMERA_INDEX)
-  parser.add_argument("--no-gui", action="store_true")
-  args = parser.parse_args()
+    parser = argparse.ArgumentParser(description="WRO 2026 Main Competition Launcher")
+    parser.add_argument(
+        "--mode",
+        choices=["select", "open", "obstacle"],
+        default="select",
+        help="Competition mode: select (button selector), open, or obstacle",
+    )
+    parser.add_argument("--no-button", action="store_true", help="Skip button wait / selection for direct debug run")
+    parser.add_argument("--laps", type=int, default=3, help="Required laps (default 3)")
+    parser.add_argument("--timeout", type=float, default=180.0, help="Run timeout in seconds (default 180)")
+    parser.add_argument("--speed", type=float, default=None, help="Max speed")
+    parser.add_argument("--cw", action="store_true", default=True, help="Clockwise track direction")
+    parser.add_argument("--ccw", action="store_true", help="Counter-clockwise track direction")
+    parser.add_argument("--v1", action="store_true", help="Force V1 stack directly (bypass V2)")
+    args, _unknown = parser.parse_known_args()
 
-  run_mode = RunMode.OPEN if args.mode == "open" else RunMode.OBSTACLE
-  laps = config.OPEN_LAPS if run_mode == RunMode.OPEN else config.OBSTACLE_LAPS
-  mission = MissionController(run_mode, laps)
-  pid = PID(config.STEER_KP, config.STEER_KI, config.STEER_KD)
-  bridge = make_drive_interface(mock=args.mock_serial)
-  ranging = None
-  if config.ENABLE_RANGING:
-    ranging = RangingSensor(config.RANGING_TYPE)
+    mode = args.mode
+    use_button = not args.no_button
 
-  cap = cv2.VideoCapture(args.camera)
-  cap.set(cv2.CAP_PROP_FRAME_WIDTH, config.FRAME_WIDTH)
-  cap.set(cv2.CAP_PROP_FRAME_HEIGHT, config.FRAME_HEIGHT)
+    # 1. Physical Button Mode Selection on Boot
+    if mode == "select" and use_button:
+        from robot.start_select import select_mode_from_button
 
-  print(f"Mode={args.mode}. Power on OK. Waiting for START...")
-  wait_for_start_button(use_gpio=not args.mock_serial)
-  mission.on_start_pressed()
-  print("GO!")
+        mode = select_mode_from_button()
+        use_button = False  # Selection already done; auto-start mission immediately!
 
-  t0 = time.time()
-  prev_t = t0
-  lap_timer_start = t0
-  sections_seen = 0  # TODO: replace with corner/line crossing detection
+    elif mode == "select":
+        mode = "open"  # Default fallback if no-button specified with select
 
-  try:
-    while mission.state != MissionState.DONE:
-      if time.time() - t0 > config.ROUND_TIMEOUT_SEC:
-        print("Timeout")
-        break
+    cw = True if args.cw else not args.ccw
 
-      ok, frame = cap.read()
-      if not ok:
-        continue
-
-      now = time.time()
-      dt = now - prev_t
-      prev_t = now
-
-      throttle = config.BASE_THROTTLE
-      steer_cmd = 0.0
-
-      if mission.state == MissionState.DRIVING:
-        lane = detect_lane(frame, config.LANE_WHITE_LOW, config.LANE_WHITE_HIGH)
-        range_read = ranging.read() if ranging is not None else None
-        lateral_error = (
-          fused_lateral_error(lane, range_read)
-          if range_read is not None
-          else lane.lateral_error
-        )
-        use_ranging = range_read is not None and range_read.confidence > 0
-        if lane.confidence > 0.2 or use_ranging:
-          steer_cmd = pid.update(lateral_error, dt)
-
-        if run_mode == RunMode.OBSTACLE:
-          sign = detect_sign(
-            frame,
-            config.SIGN_RED_LOW,
-            config.SIGN_RED_HIGH,
-            config.SIGN_GREEN_LOW,
-            config.SIGN_GREEN_HIGH,
-          )
-          if sign.side == SignSide.KEEP_RIGHT:
-            steer_cmd += 0.25 + 0.35 * sign.offset
-          elif sign.side == SignSide.KEEP_LEFT:
-            steer_cmd -= 0.25 + 0.35 * sign.offset
-
-        # Naive lap proxy: reset every N seconds until corner detection exists
-        if now - lap_timer_start > 25:
-          sections_seen += 1
-          lap_timer_start = now
-          if sections_seen % 8 == 0:
-            mission.on_lap_complete()
-            print(f"Lap {mission.laps_completed}/{mission.laps_required}")
-
-      elif mission.state == MissionState.PARKING:
-        park = parking_step(frame)
-        throttle = park.throttle
-        steer_cmd = park.steer
-        if park.throttle == 0 and park.steer == 0:
-          mission.on_parked()
-
-      steer = int(max(-config.MAX_STEER, min(config.MAX_STEER, steer_cmd * config.MAX_STEER)))
-      bridge.send_drive(throttle, steer)
-
-      if not args.no_gui:
-        cv2.imshow("wro-fe", frame)
-        if cv2.waitKey(1) & 0xFF == ord("q"):
-          break
-
-  finally:
-    bridge.stop()
-    bridge.close()
-    if ranging is not None:
-      ranging.close()
-    cap.release()
-    cv2.destroyAllWindows()
-    print("Stopped.")
+    # 2. Launch Stack (V2 with V1 Fallback, or Forced V1)
+    if args.v1:
+        print(f"\n[MAIN] FORCED V1 STACK: Launching {mode.upper()} V1 Mission...", flush=True)
+        if mode == "open":
+            from robot.mission_open import config_open, run_open
+            cfg = config_open(target_laps=args.laps, timeout_s=args.timeout, v_max=args.speed or 0.88, steer_bias_sign=1.0 if cw else -1.0)
+            run_open(cfg, use_button=use_button)
+        else:
+            from robot.mission import config_obstacle, run_mission
+            cfg = config_obstacle(laps_required=args.laps, timeout_s=args.timeout, base_speed=args.speed or 0.78, default_turn_sign=1.0 if cw else -1.0)
+            run_mission(cfg, use_button=use_button)
+    else:
+        from v2.v2_runner import run_with_fallback
+        run_with_fallback(mode=mode, use_button=use_button, laps=args.laps, speed=args.speed, cw=cw)
 
 
 if __name__ == "__main__":
-  main()
+    try:
+        main()
+    except KeyboardInterrupt:
+        print("\nInterrupted cleanly.", flush=True)

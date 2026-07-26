@@ -23,7 +23,27 @@ credentials.json
 # Logs and recordings (optional local test videos)
 logs/
 recordings/*.mp4
+recordings/*.log
+recordings/*.csv
 !recordings/.gitkeep
+
+# Third-party reference clones (local only — do not publish)
+vendor/
+
+# Temp / local probe scripts
+scripts/_diag_start_tmp.py
+scripts/_cam_probe_tmp.py
+scripts/_*_tmp.py
+
+# Local debug captures
+camera_view.jpg
+green_mask_test.jpg
+lane_view.jpg
+obstacle_debug.jpg
+obstacle_lane_mask.jpg
+
+# Internal handoff notes
+HANDOFF_ANTIGRAVITY.md
 
 # Competition day local config overrides
 config.local.py

@@ -1,13 +1,14 @@
 # Engineering Journal Template (export to PDF for submission)
 
-Use this structure for WRO Appendix C criteria. Replace bracketed text with your team's work.
+Use this structure for WRO Appendix C criteria. Replace bracketed text with your team's work.  
+See also the filled stub: [2026-07-build-log.md](2026-07-build-log.md).
 
 ---
 
 ## 1. Team & Project Summary
 
-- Team name:
-- Members + roles:
+- Team name: **Zero One**
+- Members + roles: Mohamad Ibrahim (project lead); Rim Wehbe (wiring); Rayan Hamze (testing / field support) — see `docs/TEAM_ROLES.md`
 - Vehicle name:
 - One-paragraph mission statement
 
@@ -19,10 +20,10 @@ Use this structure for WRO Appendix C criteria. Replace bracketed text with your
 Why this wheelbase? Why Ackermann vs alternatives?
 
 ### 2.2 Drive system
-Motor specs, gearing, how both motors share one axle (diagram).
+Motor specs, gearing, how one motor drives one rear axle (diagram). Coupler / axle block iterations.
 
 ### 2.3 Steering
-Servo selection, linkage, measured turn radius at ±15°, ±25°.
+Servo selection (MG996), linkage, measured turn radius at ±15°, ±25°, trim (`STEER_TRIM_DEG`).
 
 ### 2.4 Iterations
 | Version | Change | Test result |
@@ -31,70 +32,71 @@ Servo selection, linkage, measured turn radius at ±15°, ±25°.
 | v2 | | |
 
 ### 2.5 Photos & diagrams
-Insert top/side/front views; CAD screenshots.
+Insert top/side/front views; CAD screenshots from `cad/` / `v-photos/`.
 
 ---
 
 ## 3. Power and Sensor Architecture
 
 ### 3.1 Power tree
-Battery → buck → Pi; battery → driver → motors. Wire gauges, fuse.
+3S LiPo → rocker → TB6612 VM; same switch → buck 5 V → Pi / logic / servo. Wire gauges, fuse if used.
 
 ### 3.2 Wiring diagram
-(Include image from `wiring/diagrams.md` export)
+(Include image from `wiring/diagrams.md` / `schemes/`)
 
 ### 3.3 Sensors
-Camera model, mount height, FOV. Any IMU/encoders? Why or why not?
+Camera Module 2 mast height/tilt; 4× HC-SR04; TCS3200; encoder. Why side US / IMU / ToF were removed.
 
 ### 3.4 Calibration
-How you set white/black thresholds and red/green HSV on practice mat.
+Orange/blue TCS thresholds; red/green/magenta HSV on practice mat under venue-like lighting.
 
 ---
 
 ## 4. Software Architecture and Obstacle Strategy
 
 ### 4.1 Module diagram
-`main` → `vision` → `control` → `serial_bridge`
+`main` → `v2_runner` / missions → `drive` / `ultrasonic` / `vision` / `color_tape`
 
 ### 4.2 State machine
-OPEN vs OBSTACLE vs PARK states (flowchart).
+Open CRUISE/CORNER/HOLD/REVERSE; Obstacle + parking stages (flowchart).
 
-### 4.3 Lane following
-Algorithm (centroid / Stanley / PID on lateral error). PID values and tuning process.
+### 4.3 Wall following
+Front-trio ultrasonic policy; thresholds used in successful practice runs.
 
 ### 4.4 Sign logic
-How red/green shifts target point in lane. Edge cases (two signs in view).
+How red/green commits pass side. Edge cases (two signs in view, glare).
 
 ### 4.5 Parking
-Steps: detect slot → align → reverse arc → stop.
+Steps: detect magenta → align → reverse arc → straighten → stop.
 
 ### 4.6 Test metrics
-e.g. "Open lap 42 s on home track, 600 mm section success rate 8/10."
+e.g. distance in 60 s, lap count reliability, false tape triggers on wrong colours.
 
 ---
 
 ## 5. Systems Thinking and Engineering Decisions
 
 ### 5.1 Constraints
-Weight, Pi CPU, 3 min round, rules (no differential).
+Weight, Pi CPU, round time, rules (Ackermann / single axle, no wireless control).
 
 ### 5.2 Tradeoffs
-"We chose Pi + Arduino because..."
-"We rejected encoder-only odometry because..."
+"We chose Pi-only drive because…"  
+"We rejected pastel practice tape for lap counting because…"
 
 ### 5.3 Risks & mitigations
 | Risk | Mitigation |
 |------|------------|
-| EM interference | Shielded USB, separate grounds |
-| Lighting change | HSV ranges tested morning/evening |
+| Pack disconnect / stall | Encoder stall detect; pre-round battery check |
+| Lighting change | HSV + TCS calibrated on site practice |
+| V2 perception failure | Automatic fallback to V1 missions |
 
 ---
 
 ## 6. Reproducibility
 
 - GitHub URL:
-- Commit dates (3+ meaningful commits):
-- Build steps: clone → install deps → flash Arduino → run `main.py`
+- Commit dates (3+ meaningful commits at required spacing):
+- Build steps: clone → install deps → wire per `wiring/diagrams.md` → `python3 -m main`
 - CAD files in `cad/`
 
 ---
@@ -102,6 +104,6 @@ Weight, Pi CPU, 3 min round, rules (no differential).
 ## 7. Appendices
 
 - Bill of materials (`docs/HARDWARE.md`)
-- Competition photos
-- Link to YouTube Open Challenge demo
-- Link to YouTube Obstacle Challenge demo
+- Competition photos (`t-photos/`, `v-photos/`)
+- Link to YouTube Open Challenge demo (`video/video.md`)
+- Link to YouTube Obstacle Challenge demo (`video/video.md`)

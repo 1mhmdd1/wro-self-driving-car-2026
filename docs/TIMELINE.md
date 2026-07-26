@@ -1,95 +1,62 @@
-# Master Timeline — WRO Lebanon 2026 (July 26)
+# Timeline — WRO Lebanon 2026
 
-**Today:** June 11, 2026 · **~45 days to competition**
+**Competition:** July 26, 2026 · Rachid Karami International Fair, Tripoli  
+**Architecture (final):** Raspberry Pi 3B+ only · Ackermann RWD · 4× US + TCS + camera
 
-Registration deadline: confirm with Mind Power (form says June 30; IEEE email said June 15).
+This document tracks what was done and what remains for documentation / day-of.
 
 ---
 
-## Phase 0 — This Week (Jun 11–15)
+## Completed (build & software)
+
+| Area | Status |
+|------|--------|
+| Pi GPIO drive (TB6612 + MG996) | Done — no Arduino on vehicle |
+| Front / FL / FR / back ultrasonics | Done |
+| TCS3200 section lines | Done (use official orange/blue) |
+| Camera Module 2 + pillar vision | Done (V1 + V2) |
+| Open mission FSM | Done (`mission_open` / `v2_mission_open`) |
+| Obstacle + parking (V2) | Done (`v2_mission_obstacle`) |
+| START 1× / 2× challenge select | Done (`main.py`) |
+| CAD mounts (mast, coupler, axle, pillars) | In `cad/` |
+
+---
+
+## Remaining before / at competition
 
 | Task | Owner | Done |
 |------|-------|------|
-| Register team ($60) | Coach | [ ] |
-| Order core electronics (Pi, Arduino, motors, driver, camera) | All | [ ] |
-| Create public GitHub repo + first commit (≥20% skeleton code) | Dev lead | [ ] |
-| Assign roles (mechanical / software / integration) | Coach | [ ] |
-| Print/download WRO track mat PDF for floor testing | Mechanical | [ ] |
-
-**First GitHub commit deadline (WRO):** ~May 26 already passed for “2 months before” — commit **immediately** with real project structure and partial code.
-
----
-
-## Phase 1 — Chassis & Basic Drive (Jun 16–29)
-
-- Design Ackermann chassis in CAD (max **30×20×30 cm**, **1.5 kg**)
-- 3D print or laser-cut frame; mount **one driving axle** (2 motors geared together) + **one steering servo**
-- Arduino firmware: serial commands → throttle + steering angle
-- Pi sends commands; verify **one power switch + one start button** workflow
-- Drive forward/backward on open floor
-
-**Second GitHub commit (WRO):** ~Jun 26 — working motor control + chassis photos.
+| Fill team names in README + journal | All | [x] Zero One — Mohamad / Rim / Rayan |
+| Shoot `t-photos/` + `v-photos/` | All | [ ] |
+| Upload YouTube demos; paste into `video/video.md` | Coach / video | [ ] |
+| Wiring photo into `schemes/` | Integration | [ ] |
+| Expand engineering journal PDF | All | [ ] |
+| Measure final L×W×H and mass | Mechanical | [ ] |
+| Practice Open 3 laps on official-colour lines | Software | [ ] |
+| Practice Obstacle + parking | Software | [ ] |
+| RF disable dry run (`other/competition-rf.md`) | Integration | [ ] |
+| Pack spares + charged packs | Coach | [ ] |
 
 ---
 
-## Phase 2 — Vision & Lane Following (Jun 30 – Jul 12)
-
-- Mount camera; calibrate (`scripts/calibrate_camera.py`)
-- White track + black wall detection on practice mat
-- PID lane following on straight sections
-- Tune for **1000 mm** and **600 mm** corridor widths (tape on floor)
-- Record **Open Challenge** practice video (30+ sec autonomous)
-
----
-
-## Phase 3 — Obstacles & Parking (Jul 13–20)
-
-- Red/green pillar detection (HSV color + position in frame)
-- Logic: red → bias right, green → bias left
-- Parallel parking state machine after 3 laps
-- Full obstacle run on practice field
-- Record **Obstacle Challenge** video
-
-**Third GitHub commit (WRO):** ~Jul 12 — feature-complete code + README draft.
-
----
-
-## Optional — Ranging / LiDAR (only if Phase 2 done early)
-
-Skip unless camera autonomy is solid and budget allows.
-
-- [ ] Mount 2× VL53L0X (preferred) or 1× 2D LiDAR
-- [ ] Implement `src/sensors/ranging.py` `read()`
-- [ ] Set `ENABLE_RANGING = True` in `config.py`
-- [ ] Tune fusion in Open Challenge narrow sections
-- [ ] Document in engineering journal (sensor tradeoffs)
-
----
-
-## Phase 4 — Competition Prep (Jul 21–25)
-
-- Vehicle check dry run (dimensions, weight, switches, no wireless active)
-- Engineering journal PDF finalized
-- README ≥5000 characters English
-- Pack spares: tires, screws, USB cable, tape, charged batteries
-- Practice: 90s setup routine, one repair scenario
-
----
-
-## Competition Day (Jul 26) — Tripoli
-
-- Arrive early; 60+ min practice time before Round 1
-- Check time: vehicle on table, controllers **off**, no code changes after
-- Both Open + Obstacle rounds; sign score sheets
-- Ethics code signed; no phones in arena
-
----
-
-## Documentation Deadlines (International rules — confirm for Lebanon)
+## Documentation / GitHub (WRO)
 
 | Item | Target |
 |------|--------|
-| GitHub link submitted | 3 weeks before event (~Jul 5) |
-| Repo public 12 months | After competition |
-| YouTube demos | In README before submission |
-| Engineering journal | PDF + repo |
+| README ≥5000 characters (English) | Done in repo root |
+| Public GitHub ≥12 months after event | Keep public |
+| ≥3 meaningful spaced commits | Verify history before submission |
+| YouTube Open + Obstacle ≥30 s autonomous | Fill `video/video.md` |
+| Engineering journal | `docs/engineering-journal/` |
+
+---
+
+## Competition day (Jul 26)
+
+- Arrive early; use practice time for colour / HSV check only when allowed  
+- Check: vehicle on table, controllers **off**, no code changes after  
+- Start: power ON → START **1× Open** or **2× Obstacle** → hands off  
+- Both Open + Obstacle rounds; sign score sheets  
+- Ethics code signed; no phones in arena  
+
+See [COMPETITION_CHECKLIST.md](COMPETITION_CHECKLIST.md).

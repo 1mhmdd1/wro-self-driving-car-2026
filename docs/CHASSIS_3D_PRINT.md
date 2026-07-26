@@ -1,6 +1,6 @@
 # 3D Chassis Design — Print Dimensions
 
-Designed for **Pi 3B+ + Arduino Nano**, **65 mm wheels**, **220×220 mm** print beds (Ender 3 class).  
+Designed for **Pi 3B+ only** (TB6612 + MG996 on GPIO), **65 mm wheels**, **220×220 mm** print beds (Ender 3 class).  
 Fits WRO: **≤300×200×300 mm**, target **~210×148×165 mm** assembled.
 
 OpenSCAD sources: `cad/*.scad` → export STL from OpenSCAD (F6), slice in Cura/PrusaSlicer.
@@ -16,10 +16,10 @@ Top view — length along X (forward), width along Y
                  [camera]
     ┌────────────●────────────┐
     ○                           ○   ← wheels OUTSIDE deck
-    │    Pi      Arduino        │
+    │    Pi   TB6612 / sensors  │
     │         battery           │
     └────────────●────────────┘
-              REAR (motors)
+              REAR (driven axle)
          ←── 210 mm ──→
 ```
 
@@ -64,10 +64,9 @@ Origin: **rear-left** of deck upper surface.
 | Component | X | Y | Size (L×W) |
 |-----------|---|---|------------|
 | Pi 3B+ (USB toward rear) | 55 | 46 | 85×56 |
-| Arduino Nano | 140 | 90 | 45×18 |
 | TB6612 driver | 140 | 68 | 25×20 |
-| 2S LiPo (in tray) | 66 | 4 | 70×38 |
-| Servo (MG90S) | 168 | 62 | 23×12 body |
+| 3S LiPo (in tray) | 66 | 4 | ~70×38 (verify pack) |
+| Servo (MG996 class) | 168 | 62 | ~40×20 body |
 | Power switch (panel) | 8 | 120 | 20×13 cutout |
 | Start button | 28 | 120 | 12 mm hole |
 | Rear axle line | 40 | 74 | — |
